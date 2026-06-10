@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Private Chat with Nina</title>
+  <style>
+    :root {
+      --bg: #f6e9e4;
+      --surface: rgba(255,255,255,0.88);
+      --surface-strong: rgba(255,244,241,0.95);
+      --text: #47242f;
+      --muted: #8f6b7a;
+      --accent: #bf5a78;
+      --accent-soft: #f9e2df;
+      --border: rgba(190,98,122,0.15);
+      --shadow: 0 24px 60px rgba(91,35,51,0.15);
+      --error: #d34b4b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: url('nina.jpeg') center/cover fixed no-repeat;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      position: relative;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: rgba(46, 18, 33, 0.46);
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    .login-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 9, 16, 0.48);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      backdrop-filter: blur(8px);
+    }
+
+    .login-overlay.hidden {
+      display: none;
+    }
+
+    .login-card {
+      background: rgba(255, 248, 243, 0.92);
+      border: 1px solid rgba(190,98,122,0.18);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      padding: 2.5rem;
+      width: min(100%, 420px);
+      animation: slideIn 0.4s ease-out;
+    }
+
+    @keyframes slideIn {
+      from {
+        transform: translateY(-20px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .login-title {
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+      background: linear-gradient(135deg, #c94f7f, #8c2c44);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .login-subtitle {
+      color: var(--muted);
+      margin-bottom: 2rem;
+      font-size: 0.95rem;
+    }
+
+    .form-group {
+      margin-bottom: 1.5rem;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 0.6rem;
+      color: var(--text);
+    }
+
+    .form-input {
+      width: 100%;
+      border: 1px solid rgba(190,98,122,0.2);
+      background: rgba(255,255,255,0.9);
+      color: #47242f;
+      padding: 0.95rem 1.2rem;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .form-input:focus {
+      border-color: rgba(193, 83, 110, 0.9);
+      background: rgba(255,255,255,0.98);
+    }
+
+    .form-input::placeholder {
+      color: rgba(71,36,47,0.4);
+    }
+
+    .login-btn {
+      width: 100%;
+      border: none;
+      background: linear-gradient(135deg, #c94f7f, #8c2c44);
+      color: white;
+      padding: 1.1rem;
+      border-radius: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 12px 22px rgba(201,81,118,0.2);
+      font-size: 1rem;
+    }
+
+    .login-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+
+    .login-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .login-error {
+      background: rgba(211,75,75,0.12);
+      border: 1px solid rgba(211,75,75,0.25);
+      color: #7f2b3a;
+      padding: 0.9rem 1rem;
+      border-radius: 8px;
+      margin-bottom: 1.5rem;
+      font-size: 0.9rem;
+      display: none;
+    }
+
+    .login-error.show {
+      display: block;
+    }
+
+    .chat-shell {
+      width: min(100%, 480px);
+      height: min(100vh - 2rem, 800px);
+      background: rgba(255, 248, 243, 0.92);
+      border: 1px solid rgba(190,98,122,0.2);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      overflow: hidden;
+      backdrop-filter: blur(6px);
+    }
+
+    .chat-shell.hidden {
+      display: none;
+    }
+
+    .chat-header {
+      padding: 1.1rem 1.2rem;
+      background: linear-gradient(180deg, rgba(201,81,118,0.96), rgba(140,44,68,0.88));
+      border-bottom: 1px solid rgba(190,98,122,0.25);
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      justify-content: space-between;
+    }
+
+    .chat-header-left {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+    }
+
+    .avatar {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #c94f7f, #8c2c44);
+      display: grid;
+      place-items: center;
+      font-size: 1.3rem;
+      color: white;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+    }
+
+    .header-info {
+      display: grid;
+      gap: 0.2rem;
+    }
+
+    .header-title {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: #fff;
+    }
+
+    .header-status {
+      font-size: 0.82rem;
+      color: rgba(255,255,255,0.85);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ffd4db;
+      box-shadow: 0 0 0 4px rgba(255,212,219,0.2);
+    }
+
+    .logout-btn {
+      background: rgba(255,123,114,0.2);
+      border: 1px solid var(--error);
+      color: #ff9999;
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .logout-btn:hover {
+      background: rgba(255,123,114,0.3);
+    }
+
+    .messages {
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      overflow-y: auto;
+      background: radial-gradient(circle at top, rgba(255,255,255,0.18), transparent 34%);
+    }
+
+    .bubble {
+      max-width: 82%;
+      padding: 0.95rem 1rem;
+      border-radius: 22px;
+      line-height: 1.6;
+      position: relative;
+      word-break: break-word;
+      box-shadow: 0 10px 28px rgba(79, 34, 58, 0.12);
+    }
+
+    .bubble.you {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #d05c88, #bf5a78);
+      color: white;
+      border-radius: 18px 4px 18px 18px;
+    }
+
+    .bubble.nina {
+      align-self: flex-start;
+      background: rgba(255, 242, 239, 0.95);
+      color: #47242f;
+      border-radius: 4px 18px 18px 18px;
+      border: 1px solid rgba(190,98,122,0.18);
+    }
+
+    .bubble small {
+      display: block;
+      margin-top: 0.55rem;
+      opacity: 0.75;
+      font-size: 0.78rem;
+      color: inherit;
+    }
+
+    .compose {
+      padding: 1rem 1.1rem;
+      border-top: 1px solid rgba(190,98,122,0.15);
+      display: flex;
+      gap: 0.75rem;
+      align-items: flex-end;
+      background: rgba(255,255,255,0.92);
+    }
+
+    .compose input {
+      flex: 1;
+      min-height: 48px;
+      border: 1px solid rgba(190,98,122,0.2);
+      background: rgba(255,255,255,0.95);
+      color: #47242f;
+      border-radius: 999px;
+      padding: 0.95rem 1.2rem;
+      outline: none;
+      font-size: 0.95rem;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .compose input:focus {
+      border-color: rgba(193,83,110,0.9);
+      background: rgba(255,255,255,1);
+    }
+
+    .compose button {
+      border: none;
+      border-radius: 999px;
+      background: #c94f7f;
+      color: white;
+      padding: 0 1.4rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 3px 12px rgba(201,81,118,0.25);
+      font-size: 0.9rem;
+    }
+
+    .compose button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 18px rgba(201,81,118,0.4);
+    }
+
+    .status-banner {
+      padding: 0.75rem 1rem;
+      font-size: 0.87rem;
+      color: #c4d2dd;
+      text-align: center;
+      background: rgba(255,255,255,0.05);
+      border-top: 1px solid rgba(255,255,255,0.08);
+    }
+
+    @media (max-width: 420px) {
+      .chat-shell {
+        height: 100vh;
+        border-radius: 22px;
+      }
+
+      .chat-header,
+      .compose {
+        padding-left: 0.85rem;
+        padding-right: 0.85rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- LOGIN OVERLAY -->
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-card">
+      <h1 class="login-title">💕 Private Chat</h1>
+      <p class="login-subtitle">Sign in to continue</p>
+      <div class="login-error" id="loginError"></div>
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <input class="form-input" id="usernameInput" type="text" placeholder="Emmanuel or Nina" autocomplete="off" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input class="form-input" id="passwordInput" type="password" placeholder="••••••••" autocomplete="off" required />
+        </div>
+        <button class="login-btn" id="loginBtn" type="submit">Sign In</button>
+      </form>
+      <p style="text-align:center; margin-top:1.5rem; font-size:0.85rem; color:var(--muted);">
+        Demo: Emmanuel/nina123 or Nina/emmanuel123
+      </p>
+    </div>
+  </div>
+
+  <!-- CHAT INTERFACE -->
+  <div class="chat-shell hidden" id="chatShell">
+    <div class="chat-header">
+      <div class="chat-header-left">
+        <div class="avatar">❤️</div>
+        <div class="header-info">
+          <div class="header-title" id="headerUsername">Chat</div>
+          <div class="header-status"><span class="status-dot"></span>Connected</div>
+        </div>
+      </div>
+      <button class="logout-btn" onclick="logout()">Logout</button>
+    </div>
+
+    <div class="messages" id="messages"></div>
+
+    <div class="compose">
+      <input id="messageInput" type="text" placeholder="Type a message..." autocomplete="off" />
+      <button id="sendBtn" onclick="sendMessage()">Send</button>
+    </div>
+    <div class="status-banner" id="connectionStatus">Connecting to server…</div>
+  </div>
+
+  <script>
+    const API_URL = location.protocol === 'https:' ? location.origin : 'http://' + location.hostname + ':8000';
+    let ws = null;
+    let authToken = null;
+    let currentUsername = null;
+    let notificationAudio = null;
+    let audioReady = false;
+
+    const loginOverlay = document.getElementById('loginOverlay');
+    const chatShell = document.getElementById('chatShell');
+    const messagesEl = document.getElementById('messages');
+    const inputEl = document.getElementById('messageInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const statusEl = document.getElementById('connectionStatus');
+
+    async function handleLogin(event) {
+      event.preventDefault();
+      const username = document.getElementById('usernameInput').value.trim();
+      const password = document.getElementById('passwordInput').value.trim();
+      const loginBtn = document.getElementById('loginBtn');
+      const errorEl = document.getElementById('loginError');
+
+      errorEl.classList.remove('show');
+      loginBtn.disabled = true;
+
+      try {
+        const response = await fetch(API_URL + '/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+
+        if (!response.ok) {
+          throw new Error('Invalid username or password');
+        }
+
+        const data = await response.json();
+        authToken = data.access_token;
+        currentUsername = data.username;
+
+        // Save to localStorage for session persistence
+        localStorage.setItem('authToken', authToken);
+        localStorage.setItem('username', currentUsername);
+
+        prepareNotificationAudio();
+
+        // Show chat, hide login
+        loginOverlay.classList.add('hidden');
+        chatShell.classList.remove('hidden');
+        document.getElementById('headerUsername').textContent = 'Chat with ' + (currentUsername === 'Emmanuel' ? 'Nina' : 'Emmanuel');
+
+        // Connect WebSocket
+        connectWebSocket();
+      } catch (err) {
+        errorEl.textContent = err.message;
+        errorEl.classList.add('show');
+      } finally {
+        loginBtn.disabled = false;
+      }
+    }
+
+    function connectWebSocket() {
+      const wsUrl = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.hostname + ':8000/ws/' + authToken;
+      ws = new WebSocket(wsUrl);
+
+      ws.addEventListener('open', () => {
+        statusEl.textContent = 'Connected';
+        statusEl.style.color = '#c4d2dd';
+      });
+
+      ws.addEventListener('message', (event) => {
+        const payload = JSON.parse(event.data);
+        addMessage(payload.content, payload.sender);
+      });
+
+      ws.addEventListener('close', () => {
+        statusEl.textContent = 'Disconnected. Reload to reconnect.';
+        statusEl.style.color = '#ff7b72';
+      });
+
+      ws.addEventListener('error', () => {
+        statusEl.textContent = 'Connection error. Check server.';
+        statusEl.style.color = '#ff7b72';
+      });
+    }
+
+    function prepareNotificationAudio() {
+      if (notificationAudio) return;
+      notificationAudio = new Audio('notification.mp3');
+      notificationAudio.preload = 'auto';
+      notificationAudio.volume = 0.45;
+      notificationAudio.addEventListener('canplaythrough', () => {
+        audioReady = true;
+      });
+      notificationAudio.addEventListener('error', () => {
+        audioReady = false;
+      });
+      notificationAudio.play().catch(() => {
+        // Autoplay restrictions prevented immediate playback.
+        // We keep the audio loaded and will attempt to play on the next user interaction.
+        audioReady = true;
+      });
+    }
+
+    function playNotificationSound() {
+      if (!notificationAudio) return;
+      if (!audioReady) return;
+      notificationAudio.currentTime = 0;
+      notificationAudio.play().catch(() => {
+        // If browser blocks playback, silently ignore and keep the app usable.
+      });
+    }
+
+    function addMessage(text, sender) {
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble ' + (sender === currentUsername ? 'you' : 'nina');
+      bubble.innerHTML = `<span>${escapeHtml(text)}</span>`;
+      messagesEl.appendChild(bubble);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      if (sender !== currentUsername) {
+        playNotificationSound();
+      }
+    }
+
+    function sendMessage() {
+      const text = inputEl.value.trim();
+      if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+      const payload = JSON.stringify({ sender: currentUsername, content: text });
+      ws.send(payload);
+      inputEl.value = '';
+      inputEl.focus();
+    }
+
+    inputEl.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        sendMessage();
+      }
+    });
+
+    function logout() {
+      authToken = null;
+      currentUsername = null;
+      localStorage.removeItem('authToken');
+      localStorage.removeItem('username');
+      if (ws) ws.close();
+      messagesEl.innerHTML = '';
+      inputEl.value = '';
+      chatShell.classList.add('hidden');
+      loginOverlay.classList.remove('hidden');
+      document.getElementById('usernameInput').value = '';
+      document.getElementById('passwordInput').value = '';
+    }
+
+    function escapeHtml(unsafe) {
+      return unsafe
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Check if already logged in
+    window.addEventListener('load', () => {
+      const savedToken = localStorage.getItem('authToken');
+      const savedUsername = localStorage.getItem('username');
+      if (savedToken && savedUsername) {
+        authToken = savedToken;
+        currentUsername = savedUsername;
+        prepareNotificationAudio();
+        loginOverlay.classList.add('hidden');
+        chatShell.classList.remove('hidden');
+        document.getElementById('headerUsername').textContent = 'Chat with ' + (currentUsername === 'Emmanuel' ? 'Nina' : 'Emmanuel');
+        connectWebSocket();
+      }
+    });
+  </script>
+</body>
+</html>
